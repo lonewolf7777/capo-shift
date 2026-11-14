@@ -454,6 +454,11 @@ function reconstructPage(lines){
   if(!lines.length) return [];
   // Abgesetzte Kurz-Zeichen am Zeilenende (Rauschen am Blattrand) entfernen
   const roughCw=median(lines.flatMap(l=>l.words).filter(w=>w.t.length>=3).map(w=>(w.x1-w.x0)/w.t.length))||10;
+  // Hochgestellte Akkordzusätze (SongSelect: „F#m“ + kleine „7“) wieder an den Akkord davor hängen
+  const SUP=/^(?:maj|min|m|M|sus|add|dim|aug|no|omit|alt|°|ø|\+|-|\d|\(|\)|#|b|♯|♭|\/[A-H](?:#|b)?)+$/;
+  lines.forEach(l=>{ const out=[]; for(const w of l.words){ const p=out[out.length-1];
+    if(p&&SUP.test(w.t)&&w.x0-p.x1<roughCw*0.9&&w.x0>=p.x0&&fixChordToken(p.t)&&fixChordToken(p.t+w.t)){ out[out.length-1]={...p,t:p.t+w.t,x1:Math.max(p.x1,w.x1)}; }
+    else out.push(w); } l.words=out; });
   lines.forEach(l=>{if(chordLineInfo(l.words).isChord) return; while(l.words.length>1){const w=l.words[l.words.length-1], p=l.words[l.words.length-2]; if(w.t.length<=2&&w.x0-p.x1>roughCw*12) l.words.pop(); else break;}});
   // Zusammengeklebte Akkorde (GDA, HC) in Akkordzeilen trennen
   lines.forEach(l=>{if(chordLineInfo(l.words).isChord&&l.words.some(w=>!fixChordToken(w.t)&&splitChordRun(splitWrap(w.t)[1]))) l.words=expandChordWords(l.words,roughCw);});
@@ -569,7 +574,7 @@ function reconstruct(pages){
   return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 // Kopf- und Fußzeilen von Webseiten-Ausdrucken, Seitenzahlen, Links, Datumsstempel
-const JUNK=/(https?:\/\/|www\.|\w\.(?:com|de|net|org|at|ch|io)\b|\s@\s|ultimate[-\s]*guitar|\b(?:page|seite|página|pagina|pág)\.?\s*\d+\s*(?:\/|von|of|de|di|sur)\s*\d+|^\s*\d+\s*\/\s*\d+\s*$|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}|©|copyright|all rights reserved|\b\w{3,8}\s+\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|^\s*\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|\w=\w*&\w)/i;
+const JUNK=/(https?:\/\/|www\.|\w\.(?:com|de|net|org|at|ch|io)\b|\s@\s|ultimate[-\s]*guitar|\b(?:page|seite|página|pagina|pág)\.?\s*\d+\s*(?:\/|von|of|de|di|sur)\s*\d+|^\s*\d+\s*\/\s*\d+\s*$|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}|©|copyright|all rights reserved|\bccli\b|songselect|terms of use|\b\w{3,8}\s+\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|^\s*\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|\w=\w*&\w)/i;
 const LETTERS=/[A-Za-zÄÖÜäöüßÀ-ÿ]/;
 const isLyricLike=l=>/[A-Za-zÄÖÜäöüßÀ-ÿ]{3,}/.test(l)&&!JUNK.test(l);
 const TITLE_BY=/^(.+?)\s+(?:chords|akkorde|tabs?|tab|ukulele\s+chords|bass\s+tabs?|lyrics|songtext|guitar\s+pro)\s+(?:by|von)\s+(.+)$/i;
