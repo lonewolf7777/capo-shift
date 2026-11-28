@@ -402,7 +402,7 @@ function fixChordToken(t){
   if(IGN.test(t)) return t;
   let [a,c,b]=splitWrap(t.replace(/^[‚,'"“„`°.]+/,'')); if(!c) return null;
   if(okChord(c)) return a+c+b;
-  const fixes=[s=>s.replace(/^([A-H])\1+/,'$1'),s=>s.replace(/rn/g,'m'),s=>s.replace(/^6/,'G'),s=>s.replace(/^[0O]/,'D'),s=>s.replace(/^8/,'B'),s=>s.replace(/l$/,'7'),s=>s.replace(/(\w)\?$/,'$17'),s=>/^[a-h]m/.test(s)?s[0].toUpperCase()+s.slice(1):s,s=>s.replace(/^([A-H](?:#|b)?)(?:a|n|nn|in|ri|ni)(?=$|\d|\/)/,'$1m')];
+  const fixes=[s=>s.replace(/^[7'"`,.]+(?=[A-H])/,''),s=>s.replace(/^([A-H])\1+/,'$1'),s=>s.replace(/^([A-H](?:#|b)?)[>°'`]*(?:[sS5$§][uUvVwW°]?[sS5$§]|°?[uUvVwW][sS5$§])(\d?)$/,'$1sus$2'),s=>s.replace(/rn/g,'m'),s=>s.replace(/^6/,'G'),s=>s.replace(/^[0O]/,'D'),s=>s.replace(/^8/,'B'),s=>s.replace(/l$/,'7'),s=>s.replace(/(\w)\?$/,'$17'),s=>/^[a-h]m/.test(s)?s[0].toUpperCase()+s.slice(1):s,s=>s.replace(/^([A-H](?:#|b)?)(?:a|n|nn|in|ri|ni)(?=$|\d|\/)/,'$1m')];
   for(const f of fixes){const v=f(c); if(v!==c&&okChord(v)) return a+v+b;}
   const all=fixes.reduce((s,f)=>f(s),c); if(okChord(all)) return a+all+b;
   return null;
@@ -576,7 +576,7 @@ function reconstruct(pages){
   return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 // Kopf- und Fußzeilen von Webseiten-Ausdrucken, Seitenzahlen, Links, Datumsstempel
-const JUNK=/(https?:\/\/|www\.|\w\.(?:com|de|net|org|at|ch|io)\b|\s@\s|ultimate[-\s]*guitar|\b(?:page|seite|página|pagina|pág)\.?\s*\d+\s*(?:\/|von|of|de|di|sur)\s*\d+|^\s*\d+\s*\/\s*\d+\s*$|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}|©|copyright|all rights reserved|\bccli\b|songselect|terms of use|\b\w{3,8}\s+\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|^\s*\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|\w=\w*&\w)/i;
+const JUNK=/(https?:\/\/|www\.|\w\.(?:com|de|net|org|at|ch|io)\b|\s@\s|ultimate[-\s]*guitar|\b(?:page|seite|página|pagina|pág)\.?\s*\d+\s*(?:\/|von|of|de|di|sur)\s*\d+|^\s*\d+\s*\/\s*\d+\s*$|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}|©|copyright|all rights reserved|^\s*(?:\(c\)\s*)?(?:19|20)\d\d\s+[A-ZÄÖÜ][\wäöüß.&-]*(?:\s+[A-ZÄÖÜ][\wäöüß.&-]*){0,3}\s*$|\bccli\b|songselect|terms of use|\b\w{3,8}\s+\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|^\s*\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|\w=\w*&\w)/i;
 const LETTERS=/[A-Za-zÄÖÜäöüßÀ-ÿ]/;
 const isLyricLike=l=>/[A-Za-zÄÖÜäöüßÀ-ÿ]{3,}/.test(l)&&!JUNK.test(l);
 const TITLE_BY=/^(.+?)\s+(?:chords|akkorde|tabs?|tab|ukulele\s+chords|bass\s+tabs?|lyrics|songtext|guitar\s+pro)\s+(?:by|von)\s+(.+)$/i;
@@ -587,7 +587,7 @@ function metaOf(line){
   if((m=t.match(/^(?:capo|kapo)\b\.?\s*[:=-]?\s*(?:im|on|auf|at|in|fret|bund)?\s*(\d{1,2})/i))) return {k:'capo',v:+m[1]};
   if(/^(?:capo|kapo)\b\s*[:=-]?\s*(?:no|none|kein|keiner|ohne|-)?\s*(?:capo)?\s*$/i.test(t)) return {k:'capo',v:0};
   if((m=t.match(/^(?:tuning|stimmung)\s*[:=-]?\s*(.+)$/i))) return {k:'tuning',v:m[1].trim()};
-  if((m=t.match(/^(?:key|tonart|tonality)\s*[:=-]?\s*([A-Ha-h](?:#|b|♯|♭|is|es|s)?(?:\s*-?\s*(?:moll|dur|minor|major)|m(?!aj))?)\s*$/i))) return {k:'key',v:m[1].replace(/\s+/g,'')};
+  if((m=t.match(/^(?:key|tonart|tonality)\s*[:=-]?\s*([A-Ha-h](?:#|b|♯|♭|is|es|s)?(?:\s*-?\s*(?:moll|dur|minor|major)|m(?!aj))?)\s*(?:[|,;·].*)?$/i))) return {k:'key',v:m[1].replace(/\s+/g,'')};
   if(/^(?:key|tonart)\b/i.test(t)) return {k:'skip'};
   if((m=t.match(/^(?:title|titel|song|lied)\s*[:=-]\s*(.+)$/i))) return {k:'title',v:m[1]};
   if((m=t.match(/^(?:artist|interpret(?:in)?|künstler(?:in)?|band|original|text\s*(?:&|und|\+|\/)\s*musik|musik\s*(?:&|und|\+|\/)\s*text|musik|words\s*(?:&|and)\s*music(?:\s*by)?|music\s*by|written\s*by|komponist(?:in)?)\s*[:=-]\s*(.+)$/i))) return {k:'artist',v:m[1]};
@@ -620,6 +620,7 @@ function extractHeader(text){
   const cands=[];
   for(const raw of lines.slice(0,idx)){
     let t=raw.trim().replace(/\s{2,}/g,' ');
+    t=t.replace(/\s*(?:songselect\s*®?|®|by\s+ccli)\s*$/i,'').replace(/^\s*(?:songselect\s*®?)\s*/i,'').trim();
     if(!t||JUNK.test(t)) continue;
     const mt=metaOf(t); if(mt){applyMeta(meta,mt);continue;}
     // „Diese Kraft Tonart: G“, „Song – Key: A – Capo 2“: Angaben am Zeilenende abtrennen
@@ -840,7 +841,16 @@ function isCleanScan(cv){
 }
 function toGray(cv){const ctx=cv.getContext('2d',{willReadFrequently:true}); const img=ctx.getImageData(0,0,cv.width,cv.height), d=img.data; for(let j=0;j<d.length;j+=4){const g=(d[j]*77+d[j+1]*150+d[j+2]*29)>>8; d[j]=d[j+1]=d[j+2]=g; d[j+3]=255;} ctx.putImageData(img,0,0);}
 // Geraderichten + Binarisieren
+// Farbige Textmarker (gelb, grün, rosa) hinter Akkorden entfernen: hell und kräftig gefärbt -> weiß. Schwarzer Text bleibt.
+function dehighlight(cv){
+  const ctx=cv.getContext('2d',{willReadFrequently:true}); const img=ctx.getImageData(0,0,cv.width,cv.height), d=img.data;
+  for(let j=0;j<d.length;j+=4){ const r=d[j],g=d[j+1],b=d[j+2], mx=Math.max(r,g,b), mn=Math.min(r,g,b), lum=(r*77+g*150+b*29)>>8;
+    if(mx-mn>45&&lum>165){ d[j]=d[j+1]=d[j+2]=255; } }
+  ctx.putImageData(img,0,0);
+}
 function prepare(cv,clean){
+  clean=clean??isCleanScan(cv);
+  if(clean) dehighlight(cv);
   const sm=Math.min(1,800/cv.width); const [s,sctx]=newCanvas(Math.round(cv.width*sm),Math.round(cv.height*sm));
   sctx.drawImage(cv,0,0,s.width,s.height); binarize(sctx,s.width,s.height);
   const ang=estimateSkew(sctx.getImageData(0,0,s.width,s.height).data,s.width,s.height);
@@ -850,7 +860,7 @@ function prepare(cv,clean){
     rctx.translate(cv.width/2,cv.height/2); rctx.rotate(-ang); rctx.drawImage(cv,-cv.width/2,-cv.height/2);
     out=r;
   }
-  if(clean??isCleanScan(cv)) toGray(out); else binarize(out.getContext('2d',{willReadFrequently:true}),out.width,out.height);
+  if(clean) toGray(out); else binarize(out.getContext('2d',{willReadFrequently:true}),out.width,out.height);
   return out;
 }
 // Projektionsprofil: Winkel mit den schärfsten Zeilen (rad)
@@ -923,6 +933,8 @@ async function decodeImage(file){
 }
 let ocrProgress=()=>{};
 // Rauschen aussortieren: keine Buchstaben/Ziffern, oder kurz und unsicher und kein Akkord
+// Akkord im engeren Sinn: einzelne Kleinbuchstaben (a, e) zählen hier nicht, das sind meist Störfragmente
+const strictChord=t=>!!fixChordToken(t)&&!/^[a-h]{1,2}$/.test(splitWrap(t)[1]);
 function keepWord(x){
   const t=(x.text||'').trim(); if(!t||!/[A-Za-z0-9ÄÖÜäöüß]/.test(t)) return false;
   const c=x.confidence==null?100:x.confidence;
@@ -937,16 +949,78 @@ async function getWorker(){
   await tWorker.setParameters({tessedit_pageseg_mode:'6',preserve_interword_spaces:'1'});
   return tWorker;
 }
-async function ocrWords(canvas){
-  const w=await getWorker(); check();
-  const {data}=await w.recognize(canvas,{},{blocks:true,text:false});
+function wordsOf(data){
   const words=[]; const slopes=[];
   for(const b of data.blocks||[]) for(const p of b.paragraphs||[]) for(const ln of p.lines||[]){
     const ws=(ln.words||[]).filter(keepWord);
     if(ws.length>=4){const xs=ws.map(x=>(x.bbox.x0+x.bbox.x1)/2), ys=ws.map(x=>(x.bbox.y0+x.bbox.y1)/2); const mx=xs.reduce((a,b)=>a+b)/xs.length, my=ys.reduce((a,b)=>a+b)/ys.length; let nu=0,de=0; xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my); de+=(x-mx)**2;}); if(de) slopes.push(nu/de);}
-    ws.forEach(x=>words.push({t:x.text.trim(),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1}));
+    ws.forEach(x=>words.push({t:x.text.trim(),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1,c:x.confidence??50}));
   }
-  return {words,slope:Math.max(-0.15,Math.min(0.15,median(slopes)||0))};
+  return {words,slopes};
+}
+const overlap=(a,b)=>{const w=Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0), h=Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0); if(w<=0||h<=0) return 0; return (w*h)/Math.min((a.x1-a.x0)*(a.y1-a.y0),(b.x1-b.x0)*(b.y1-b.y0));};
+// Zwei Durchgänge: Blockmodus (gut für Akkorde) + Einzelwortmodus (findet Wörter, die direkt unter Akkorden kleben)
+// Zeilenbänder über das horizontale Profil; zu hohe Bänder (Akkord klebt an Textzeile) an der dünnsten Stelle teilen
+function lineBands(cv){
+  const W=cv.width,H=cv.height, d=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,W,H).data;
+  const prof=new Uint32Array(H);
+  for(let y=0;y<H;y++){ let s=0; for(let x=0,i=y*W*4;x<W;x++,i+=4) if(d[i]<128) s++; prof[y]=s; }
+  let bands=[], st=-1;
+  for(let y=0;y<=H;y++){ const ink=y<H&&prof[y]>2; if(ink&&st<0) st=y; if(!ink&&st>=0){ if(y-st>4) bands.push([st,y]); st=-1; } }
+  if(bands.length<6) return null;
+  const med=median(bands.map(b=>b[1]-b[0]).filter(h=>h>12));
+  if(!med||med>H/25) return null;
+  const out=[];
+  const split=(a,b)=>{ const h=b-a; if(h<med*1.6){ out.push([a,b]); return; }
+    let best=-1,bv=Infinity; for(let y=Math.round(a+h*0.3);y<=Math.round(a+h*0.7);y++){ if(prof[y]<bv){bv=prof[y];best=y;} }
+    if(best<0||bv>W*0.02){ out.push([a,b]); return; }
+    split(a,best); split(best,b); };
+  bands.forEach(([a,b])=>split(a,b));
+  // winzige Reste (Umlautpunkte) dem folgenden Band zuschlagen
+  const res=[]; for(let i=0;i<out.length;i++){ const [a,b]=out[i]; if(b-a<med*0.35&&i+1<out.length&&out[i+1][0]-b<med*0.4){ out[i+1]=[a,out[i+1][1]]; continue; } res.push([a,b]); }
+  return res;
+}
+async function bandWords(w,canvas,bands){
+  const W=canvas.width, words=[], pad=8;
+  for(const [a,b] of bands){
+    const c=document.createElement('canvas'); c.width=W; c.height=b-a+2*pad; const g=c.getContext('2d');
+    g.fillStyle='#fff'; g.fillRect(0,0,W,c.height); g.drawImage(canvas,0,a,W,b-a,0,pad,W,b-a);
+    const {data}=await w.recognize(c,{},{blocks:true,text:false}); check();
+    wordsOf(data).words.forEach(x=>words.push({...x,y0:x.y0+a-pad,y1:x.y1+a-pad}));
+  }
+  return words;
+}
+async function ocrWords(canvas){
+  const w=await getWorker(); check();
+  const {data}=await w.recognize(canvas,{},{blocks:true,text:false}); check();
+  const A=wordsOf(data);
+  let words=A.words;
+  try{
+    // Saubere, gerade Seiten: zeilenweise erkennen, das trennt eng stehende Akkord- und Textzeilen
+    const bands=Math.abs(median(A.slopes)||0)<0.004?lineBands(canvas):null;
+    if(bands){
+      await w.setParameters({tessedit_pageseg_mode:'7'});
+      const L=await bandWords(w,canvas,bands);
+      const good=L.filter(x=>x.c>=60||strictChord(x.t)&&x.c>=45);
+      if(good.length>=words.filter(x=>x.c>=60).length*0.8){
+        // Bandwörter sind die Basis, Blockmodus füllt nur Lücken
+        const extra=words.filter(aw=>aw.c>=60&&!L.some(lw=>overlap(lw,aw)>0.2));
+        words=L.concat(extra);
+      }
+    }
+    await w.setParameters({tessedit_pageseg_mode:'11'});
+    const {data:d2}=await w.recognize(canvas,{},{blocks:true,text:false}); check();
+    const A0=new Set(words);
+    const B=wordsOf(d2).words.filter(x=>(/[A-Za-zÄÖÜäöüß]{2,}/.test(x.t)&&!strictChord(x.t)&&x.c>=60)||(strictChord(x.t)&&x.c>=70));
+    for(const bw of B){
+      const hits=words.filter(aw=>A0.has(aw)&&overlap(aw,bw)>0.3);
+      if(!hits.length){ words.push(bw); continue; }
+      if(strictChord(bw.t)) continue;
+      // Störfragmente aus dem Blockmodus durch das klar erkannte Wort ersetzen; Akkorde bleiben
+      if(hits.every(aw=>!strictChord(aw.t)&&(aw.c<bw.c-10||aw.t.length<bw.t.length/2))){ words=words.filter(aw=>!hits.includes(aw)); hits.forEach(h=>A0.delete(h)); words.push(bw); }
+    }
+  }finally{ if(tWorker) await tWorker.setParameters({tessedit_pageseg_mode:'6'}); }
+  return {words,slope:Math.max(-0.15,Math.min(0.15,median(A.slopes)||0))};
 }
 
 async function handleFiles(list){

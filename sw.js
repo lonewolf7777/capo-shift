@@ -1,5 +1,5 @@
 // Capo Shift Offline-Cache. Bei Änderungen an der App VERSION erhöhen.
-const VERSION='capo-shift-v6';
+const VERSION='capo-shift-v7';
 const FILES=[
   "./",
   "apple-touch-icon.png",
