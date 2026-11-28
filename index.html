@@ -246,7 +246,9 @@ textarea#editor{width:100%;min-height:62vh;resize:vertical;font-family:var(--f-m
 const SHARP=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 const FLAT=['C','Db','D','Eb','E','F','Gb','G','Ab','A','Bb','B'];
 const LETTER={C:0,D:2,E:4,F:5,G:7,A:9,B:11,H:11};
-const SUF=/^(?:maj|min|dim|aug|sus|add|no|omit|alt|m|M|°|ø|o|\+|-|\d|\(|\)|#|b|♯|♭|\/|,)*$/;
+// Zusätze unabhängig von Groß-/Kleinschreibung (Gsus, GSUS, GSUs, Cadd9, CADD9, Gmaj7, GMAJ7)
+const SUF=/^(?:[mM][aA][jJ]|[mM][iI][nN]|[dD][iI][mM]|[aA][uU][gG]|[sS][uU][sS]|[aA][dD][dD]|[nN][oO]|omit|alt|m|M|°|ø|o|\+|-|\d|\(|\)|#|b|♯|♭|\/|,)*$/;
+const normSuffix=s=>s.replace(/maj/gi,'maj').replace(/min/gi,'min').replace(/dim/gi,'dim').replace(/aug/gi,'aug').replace(/sus/gi,'sus').replace(/add/gi,'add');
 const IGN=/^(?:\|+:?|:?\|+|\/+|[-–—.]+|\(?(?:x\s?\d+|\d+\s?x)\)?|N\.?C\.?|%|\*+|→|>|\(|\))$/i;
 const SECTION='intro|outro|strophe|vers|verse|refrain|chorus|bridge|pre-?chorus|prechorus|zwischenspiel|interlude|instrumental|solo|ende|coda|schluss|riff|vorspiel|nachspiel';
 const LABEL_COLON=new RegExp('^\\s*((?:'+SECTION+')\\b[^:\\n]{0,20}:)(.*)$','i');
@@ -283,7 +285,7 @@ function noteName(pc,lower,flat,notation){
 }
 const shiftPc=(pc,capo)=>((pc-capo)%12+12)%12;
 function fmtChord(p,capo,flat,notation){
-  return noteName(shiftPc(p.root.pc,capo),p.root.lower,flat,notation)+p.suffix+(p.bass?'/'+noteName(shiftPc(p.bass.pc,capo),p.bass.lower,flat,notation):'');
+  return noteName(shiftPc(p.root.pc,capo),p.root.lower,flat,notation)+normSuffix(p.suffix)+(p.bass?'/'+noteName(shiftPc(p.bass.pc,capo),p.bass.lower,flat,notation):'');
 }
 function splitWrap(t){const m=t.match(/^([(\[{|:]*)(.*?)([)\]}|:,;*!?]*)$/);return m?[m[1],m[2],m[3]]:['',t,''];}
 function isChordTokens(str,notation){
