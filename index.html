@@ -287,7 +287,7 @@ const shiftPc=(pc,capo)=>((pc-capo)%12+12)%12;
 function fmtChord(p,capo,flat,notation){
   return noteName(shiftPc(p.root.pc,capo),p.root.lower,flat,notation)+normSuffix(p.suffix)+(p.bass?'/'+noteName(shiftPc(p.bass.pc,capo),p.bass.lower,flat,notation):'');
 }
-function splitWrap(t){const m=t.match(/^([(\[{|:]*)(.*?)([)\]}|:,;*!?]*)$/);return m?[m[1],m[2],m[3]]:['',t,''];}
+function splitWrap(t){const m=t.match(/^([(\[{|:\/]*)(.*?)([)\]}|:,;*!?\/]*)$/);return m?[m[1],m[2],m[3]]:['',t,''];}
 function isChordTokens(str,notation){
   const toks=str.trim().split(/\s+/); let n=0;
   for(const t of toks){
@@ -307,16 +307,30 @@ function classify(line,notation){
   const lc=line.match(LABEL_COLON);
   if(lc){
     if(!lc[2].trim()) return {type:'label',text:lc[1].replace(/:\s*$/,'').trim()};
-    if(isChordTokens(lc[2],notation)) return {type:'chord',start:lc[1].length};
+    const st=line.indexOf(lc[1])+lc[1].length;
+    if(isChordTokens(lc[2],notation)) return {type:'chord',start:st};
+    // „Schluss: G D/F# C 2x Oh-oh …“: Akkorde vorn, danach Text
+    if(leadingChords(lc[2],notation)) return {type:'chord',start:st};
   }
   if(LABEL_BARE.test(line)) return {type:'label',text:line.trim().replace(/[.:]$/,'')};
   if(isChordTokens(line,notation)) return {type:'chord',start:0};
   return {type:'lyric'};
 }
+function leadingChords(str,notation){
+  let n=0;
+  for(const t of str.trim().split(/\s+/)){
+    if(!t||IGN.test(t)) continue;
+    const c=splitWrap(t)[1];
+    if(c&&(parseChord(c,notation)||splitChordRun(c))) n++; else break;
+  }
+  return n>0;
+}
 function transposeToken(t,capo,flat,notation){
   if(IGN.test(t)) return t;
   const [a,c,b]=splitWrap(t); const p=parseChord(c,notation);
-  return p? a+fmtChord(p,capo,flat,notation)+b : t;
+  if(p) return a+fmtChord(p,capo,flat,notation)+b;
+  const run=splitChordRun(c);
+  return run? a+run.map(x=>fmtChord(parseChord(x.s,notation),capo,flat,notation)).join(' ')+b : t;
 }
 function transposeChordLine(line,start,capo,flat,notation){
   let out=line.slice(0,start); const re=/\S+/g; re.lastIndex=start; let m;
@@ -402,7 +416,7 @@ function fixChordToken(t){
   if(IGN.test(t)) return t;
   let [a,c,b]=splitWrap(t.replace(/^[‚,'"“„`°.]+/,'')); if(!c) return null;
   if(okChord(c)) return a+c+b;
-  const fixes=[s=>s.replace(/^[7'"`,.]+(?=[A-H])/,''),s=>s.replace(/^([A-H])\1+/,'$1'),s=>s.replace(/^([A-H](?:#|b)?)[>°'`]*(?:[sS5$§][uUvVwW°]?[sS5$§]|°?[uUvVwW][sS5$§])(\d?)$/,'$1sus$2'),s=>s.replace(/rn/g,'m'),s=>s.replace(/^6/,'G'),s=>s.replace(/^[0O]/,'D'),s=>s.replace(/^8/,'B'),s=>s.replace(/l$/,'7'),s=>s.replace(/(\w)\?$/,'$17'),s=>/^[a-h]m/.test(s)?s[0].toUpperCase()+s.slice(1):s,s=>s.replace(/^([A-H](?:#|b)?)(?:a|n|nn|in|ri|ni)(?=$|\d|\/)/,'$1m')];
+  const fixes=[s=>s.replace(/^[7'"`,._]+(?=[A-H])/,''),s=>s.replace(/^([A-H])\1+/,'$1'),s=>s.replace(/^([A-H](?:#|b)?)[>°'`]*(?:[sS5$§][uUvVwW°]?[sS5$§]|°?[uUvVwW][sS5$§])(\d?)$/,'$1sus$2'),s=>s.replace(/rn/g,'m'),s=>s.replace(/^6/,'G'),s=>s.replace(/^[0O]/,'D'),s=>s.replace(/^8/,'B'),s=>s.replace(/l$/,'7'),s=>s.replace(/(\w)\?$/,'$17'),s=>/^[a-h]m/.test(s)?s[0].toUpperCase()+s.slice(1):s,s=>s.replace(/^([A-H](?:#|b)?)(?:a|n|nn|in|ri|ni)(?=$|\d|\/)/,'$1m')];
   for(const f of fixes){const v=f(c); if(v!==c&&okChord(v)) return a+v+b;}
   const all=fixes.reduce((s,f)=>f(s),c); if(okChord(all)) return a+all+b;
   return null;
@@ -573,7 +587,9 @@ function reconstruct(pages){
     if(sp.header.length) add(reconstructPage(sp.header));
     add(reconstructPage(sp.left)); add(reconstructPage(sp.right));
   });
-  return out.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+  const SPLIT=new RegExp('^(\\s*)((?:'+SECTION+')\\s*\\d*\\.?)\\s{2,}((?:'+SECTION+')\\b[^:]{0,20}:.*)$','i');
+  return out.flatMap(l=>{const m=l.match(SPLIT); return m?[m[1]+m[2],m[1]+m[3]]:[l];})
+    .join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 // Kopf- und Fußzeilen von Webseiten-Ausdrucken, Seitenzahlen, Links, Datumsstempel
 const JUNK=/(https?:\/\/|www\.|\w\.(?:com|de|net|org|at|ch|io)\b|\s@\s|ultimate[-\s]*guitar|\b(?:page|seite|página|pagina|pág)\.?\s*\d+\s*(?:\/|von|of|de|di|sur)\s*\d+|^\s*\d+\s*\/\s*\d+\s*$|\d{1,2}[./]\d{1,2}[./]\d{2,4},?\s+\d{1,2}:\d{2}|©|copyright|all rights reserved|^\s*(?:\(c\)\s*)?(?:19|20)\d\d\s+[A-ZÄÖÜ][\wäöüß.&-]*(?:\s+[A-ZÄÖÜ][\wäöüß.&-]*){0,3}\s*$|\bccli\b|songselect|terms of use|\b\w{3,8}\s+\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|^\s*\d+\s+(?:de|of|von|di|sur)\s+\d+\s*$|\w=\w*&\w)/i;
@@ -954,7 +970,7 @@ function wordsOf(data){
   for(const b of data.blocks||[]) for(const p of b.paragraphs||[]) for(const ln of p.lines||[]){
     const ws=(ln.words||[]).filter(keepWord);
     if(ws.length>=4){const xs=ws.map(x=>(x.bbox.x0+x.bbox.x1)/2), ys=ws.map(x=>(x.bbox.y0+x.bbox.y1)/2); const mx=xs.reduce((a,b)=>a+b)/xs.length, my=ys.reduce((a,b)=>a+b)/ys.length; let nu=0,de=0; xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my); de+=(x-mx)**2;}); if(de) slopes.push(nu/de);}
-    ws.forEach(x=>words.push({t:x.text.trim(),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1,c:x.confidence??50}));
+    ws.forEach(x=>words.push({t:x.text.trim().replace(/^([„"'(]?)iu(?=[a-zäöüß]{2})/,'$1ju').replace(/^([„"'(]?)Iu(?=[a-zäöüß]{2})/,'$1Ju'),x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1,c:x.confidence??50}));
   }
   return {words,slopes};
 }
@@ -994,7 +1010,7 @@ async function ocrWords(canvas){
   const w=await getWorker(); check();
   const {data}=await w.recognize(canvas,{},{blocks:true,text:false}); check();
   const A=wordsOf(data);
-  let words=A.words;
+  let words=A.words; const alt=[...A.words];
   try{
     // Saubere, gerade Seiten: zeilenweise erkennen, das trennt eng stehende Akkord- und Textzeilen
     const bands=Math.abs(median(A.slopes)||0)<0.004?lineBands(canvas):null;
@@ -1019,7 +1035,15 @@ async function ocrWords(canvas){
       // Störfragmente aus dem Blockmodus durch das klar erkannte Wort ersetzen; Akkorde bleiben
       if(hits.every(aw=>!strictChord(aw.t)&&(aw.c<bw.c-10||aw.t.length<bw.t.length/2))){ words=words.filter(aw=>!hits.includes(aw)); hits.forEach(h=>A0.delete(h)); words.push(bw); }
     }
+    alt.push(...wordsOf(d2).words);
   }finally{ if(tWorker) await tWorker.setParameters({tessedit_pageseg_mode:'6'}); }
+  words=words.flatMap(w=>{
+    if(w.t.length<7||fixChordToken(w.t)) return [w];
+    const parts=alt.filter(x=>x.c>=75&&x.t.length>=2&&overlap(x,w)>0.6&&(x.x1-x.x0)<(w.x1-w.x0)*0.9).sort((a,b)=>a.x0-b.x0);
+    const seq=[]; for(const x of parts){ const l=seq[seq.length-1]; if(!l||x.x0>=l.x1-4) seq.push(x); }
+    const norm=t=>t.replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+    return seq.length>=2&&seq.map(x=>norm(x.t)).join('')===norm(w.t)? seq.map(x=>({...x})) : [w];
+  });
   return {words,slope:Math.max(-0.15,Math.min(0.15,median(A.slopes)||0))};
 }
 
